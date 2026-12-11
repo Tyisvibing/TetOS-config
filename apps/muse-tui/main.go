@@ -52,6 +52,8 @@ type model struct {
 	flashTTL  int
 
 	w, h int
+
+	mpris *MPRIS
 }
 
 func newModel(eng *Engine, fixed []Source) *model {
@@ -258,7 +260,41 @@ func (m *model) Update(msg tea.Msg) (tea.Model, tea.Cmd) {
 				m.flash = ""
 			}
 		}
+		m.mpris.Sync(m)
 		return m, tick()
+	case mprisMsg:
+		switch msg {
+		case "PlayPause", "Play", "Pause":
+			switch {
+			case m.stopped && msg != "Pause":
+				if m.playing != nil && len(m.queue) > 0 {
+					m.playQ(m.playIdx, 0)
+				} else if len(m.view) > 0 {
+					m.startQueue(m.src, m.view[m.cursor])
+				}
+			case !m.stopped && (msg == "PlayPause" || (msg == "Play") == m.eng.Paused()):
+				m.eng.TogglePause()
+			}
+		case "Next":
+			if m.playing != nil {
+				m.next(true)
+			}
+		case "Previous":
+			m.prev()
+		case "Stop":
+			m.stop()
+		case "Quit":
+			m.eng.Stop()
+			m.saveState()
+			return m, tea.Quit
+		}
+		m.mpris.Sync(m)
+	case mprisSeekMsg:
+		m.seek(float64(msg))
+	case mprisSetPosMsg:
+		if m.playing != nil {
+			m.seek(float64(msg) - m.eng.Position())
+		}
 	case tea.MouseMsg:
 		switch msg.Button {
 		case tea.MouseButtonWheelUp:
@@ -680,7 +716,10 @@ func main() {
 		fmt.Fprintln(os.Stderr, "muse-tui: audio:", err)
 		os.Exit(1)
 	}
-	p := tea.NewProgram(newModel(eng, sources), tea.WithAltScreen(), tea.WithMouseCellMotion())
+	md := newModel(eng, sources)
+	p := tea.NewProgram(md, tea.WithAltScreen(), tea.WithMouseCellMotion())
+	md.mpris = StartMPRIS(p.Send)
+	defer md.mpris.Close()
 	if _, err := p.Run(); err != nil {
 		fmt.Fprintln(os.Stderr, "muse-tui:", err)
 		os.Exit(1)

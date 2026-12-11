@@ -14,3 +14,6 @@ Build: `go build -o muse-tui . && install -m755 muse-tui ~/.local/bin/`
 Keys: Space play/pause · Enter play · n/p next/prev · ←/→ seek 5s (H/L 30s) · +/- volume ·
 s shuffle · r repeat (off/all/one) · v/V visualizer (Bars, Peaks, Mirror, Dots, Wave) ·
 Tab/[ ] source · m/M grouping · S sort · / search · o jump to playing · x stop · q quit
+
+Media keys: muse-tui registers as an MPRIS player (`org.mpris.MediaPlayer2.muse`), so `playerctl`
+(and the XF86Audio* binds) can play/pause, skip, seek and stop it.
